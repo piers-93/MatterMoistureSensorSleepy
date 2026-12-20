@@ -31,6 +31,7 @@ static constexpr char *TAG = "app_driver";
 #define BATTERY_ADC_CHANNEL     ADC_CHANNEL_0  // GPIO1
 #define VOLTAGE_DIVIDER_RATIO   1.4256f           // 4.7M oben, 2M unten: (4.7M + 2M)/2M
 #define BATTERY_FULL_VOLTAGE    4.15f              // Fully charged battery voltage
+#define BATTERY_MID_VOLTAGE     3.7f               // Knee in the discharge curve
 #define BATTERY_EMPTY_VOLTAGE   3.0f              // Empty battery voltage
 
 /* NVS calibration storage */
@@ -341,12 +342,22 @@ float app_driver_get_battery_voltage()
  */
 float app_driver_battery_voltage_to_percent(float voltage)
 {
-    float percent = ((voltage - BATTERY_EMPTY_VOLTAGE) / (BATTERY_FULL_VOLTAGE - BATTERY_EMPTY_VOLTAGE)) * 100.0f;
-    
-    if (percent < 0) percent = 0;
-    if (percent > 100) percent = 100;
-    
-    return percent;
+    constexpr float MID_PERCENT = 20.0f;
+
+    if (voltage >= BATTERY_FULL_VOLTAGE) {
+        return 100.0f;
+    }
+    if (voltage <= BATTERY_EMPTY_VOLTAGE) {
+        return 0.0f;
+    }
+
+    if (voltage >= BATTERY_MID_VOLTAGE) {
+        return MID_PERCENT + (voltage - BATTERY_MID_VOLTAGE) *
+            (100.0f - MID_PERCENT) / (BATTERY_FULL_VOLTAGE - BATTERY_MID_VOLTAGE);
+    }
+
+    return (voltage - BATTERY_EMPTY_VOLTAGE) * MID_PERCENT /
+        (BATTERY_MID_VOLTAGE - BATTERY_EMPTY_VOLTAGE);
 }
 /* ---- Calibration ---- */
 
